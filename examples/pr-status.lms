@@ -1,0 +1,117 @@
+# Batch PR status: consolidated triage table for a list of pull requests.
+# Replaces a dozen ad-hoc `gh pr view` / `gh api .../reviews` / `gh pr checks`
+# calls with one gh.pr_triage() call per PR.
+# Run:    lmscript examples/pr-status.lms <owner/repo#number> [owner/repo#number ...]
+# Example: lmscript examples/pr-status.lms octo/demo#21 octo/toolkit#5
+#
+# Read-only: only gh.pr_triage / gh.pr_view are used, no write operations.
+#
+# "Ready" here is stricter than Triage.ok(): approved (review_decision ==
+# APPROVED) + ok() (no failing checks, no requested changes, mergeable) + not
+# draft + state OPEN. Exit codes:
+#   0 = every requested PR is fully ready
+#   4 = at least one PR is not ready, or had a malformed spec (report.fail_if_any())
+#   3 = a host/API error (gh failure, etc.)
+#
+# Output: build/pr-status.txt and build/pr-status.json hold the full per-PR
+# triage data for every PR requested (ready and not-ready alike). report.add
+# only receives the NOT-ready PRs (bad specs included), since its entries
+# both drive the fail_if_any() exit gate AND would otherwise make
+# report.write_text/write_json drop every ready PR from the dump -- so the
+# full per-PR dump is written directly with file_write() instead.
+
+if (ARGV.len() == 0) {
+  print("usage: lmscript examples/pr-status.lms <owner/repo#number> [owner/repo#number ...]");
+  exit(2);
+}
+mkdir("build", true);
+specs = join(ARGV, ",");
+
+p = _lmcode_ cli="lmgh";
+let spec_list = str_split(${specs}, ",");
+let total = spec_list.len();
+let ready_count = 0;
+let not_ready_lines = str_list();
+let txt = "PR status (" + str(total) + " requested)\n";
+let json_items = str_list();
+
+for (spec in spec_list) {
+  let id_parts = str_split(spec, "#");
+  if (id_parts.len() != 2) {
+    print("SKIP " + spec + ": expected owner/repo#number");
+    report.add("pr-bad-spec", spec, "expected owner/repo#number");
+    continue;
+  }
+  let repo_parts = str_split(id_parts.at(0), "/");
+  if (repo_parts.len() != 2) {
+    print("SKIP " + spec + ": expected owner/repo#number");
+    report.add("pr-bad-spec", spec, "expected owner/repo#number");
+    continue;
+  }
+  let owner = repo_parts.at(0);
+  let repo = repo_parts.at(1);
+  let number = str_to_int(id_parts.at(1));
+
+  let t = gh.pr_triage(owner, repo, number);
+  let pv = gh.pr_view(owner, repo, number);
+
+  let ok_str = "false";
+  if (t.ok()) { ok_str = "true"; }
+  let draft_str = "false";
+  if (pv.is_draft()) { draft_str = "true"; }
+
+  let failing_flag = "";
+  if (t.checks_failing() > 0) { failing_flag = " CHECKS_FAILING=" + str(t.checks_failing()); }
+
+  let line = spec + " | " + t.title() + " | state=" + t.state() + " mergeable=" + t.mergeable() + " review_decision=" + t.review_decision() + " approved=" + str(t.approved()) + " changes_requested=" + str(t.changes_requested()) + " checks=" + str(t.checks_passed()) + "/" + str(t.checks_total()) + failing_flag + " ok=" + ok_str;
+  print(line);
+  txt = txt + line + "\n";
+
+  let ready = true;
+  let reason = "";
+  if (t.checks_failing() > 0) { ready = false; reason = "failing checks (" + str(t.checks_failing()) + " of " + str(t.checks_total()) + ")"; }
+  if (ready && t.review_decision() != "APPROVED") { ready = false; reason = "missing approval (decision=" + t.review_decision() + ", approved=" + str(t.approved()) + ")"; }
+  if (ready && t.mergeable() == "CONFLICTING") { ready = false; reason = "mergeable conflict"; }
+  if (ready && !t.ok()) { ready = false; reason = "not ok: " + t.summary(); }
+  if (ready && pv.is_draft()) { ready = false; reason = "draft PR"; }
+  if (ready && t.state() != "OPEN") { ready = false; reason = "state=" + t.state(); }
+
+  let ready_str = "false";
+  if (ready) {
+    ready_count = ready_count + 1;
+    ready_str = "true";
+  } else {
+    not_ready_lines.add(spec + ": " + reason);
+    report.add("pr-not-ready", spec, reason);
+  }
+
+  let esc_title = str_replace(str_replace(str_replace(t.title(), "\\", "\\\\"), "\"", "\\\""), "\n", " ");
+  let esc_reason = str_replace(str_replace(reason, "\\", "\\\\"), "\"", "\\\"");
+  let esc_summary = str_replace(str_replace(str_replace(t.summary(), "\\", "\\\\"), "\"", "\\\""), "\n", " ");
+
+  let entry = "{\"pr\":\"" + spec + "\",\"owner\":\"" + owner + "\",\"repo\":\"" + repo + "\",\"number\":" + str(t.number()) + ",\"title\":\"" + esc_title + "\",\"url\":\"" + t.url() + "\",\"author\":\"" + t.author() + "\",\"state\":\"" + t.state() + "\",\"mergeable\":\"" + t.mergeable() + "\",\"review_decision\":\"" + t.review_decision() + "\",\"approved\":" + str(t.approved()) + ",\"changes_requested\":" + str(t.changes_requested()) + ",\"checks_total\":" + str(t.checks_total()) + ",\"checks_passed\":" + str(t.checks_passed()) + ",\"checks_failing\":" + str(t.checks_failing()) + ",\"ok\":" + ok_str + ",\"is_draft\":" + draft_str + ",\"ready\":" + ready_str + ",\"reason\":\"" + esc_reason + "\",\"summary\":\"" + esc_summary + "\"}";
+  json_items.add(entry);
+}
+
+let agg = "READY " + str(ready_count) + "/" + str(total) + " fully ready to merge (approved + ok() + not draft/closed)";
+print(agg);
+txt = txt + agg + "\n";
+if (ready_count < total) {
+  print("NOT READY:");
+  txt = txt + "NOT READY:\n";
+  for (nr in not_ready_lines) {
+    print("  " + nr);
+    txt = txt + "  " + nr + "\n";
+  }
+}
+
+file_write("build/pr-status.txt", txt);
+file_write("build/pr-status.json", "[" + json_items.join(",") + "]\n");
+
+report.fail_if_any();
+end _lmcode_
+r = run_lmcode(p);
+if (!r.ok) {
+  print("lmgh " + r.phase + " " + r.code + ": " + r.message);
+  exit(r.code == "APP_FAIL" ? 4 : 3);
+}

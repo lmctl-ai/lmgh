@@ -1,0 +1,8 @@
+octo/demo#21 | Fix login flow | state=OPEN mergeable=MERGEABLE review_decision=APPROVED approved=1 changes_requested=0 checks=2/3 CHECKS_FAILING=1 ok=false
+octo/demo#22 | WIP: dark mode | state=OPEN mergeable=CONFLICTING review_decision=REVIEW_REQUIRED approved=0 changes_requested=0 checks=0/0 ok=false
+SKIP bad-spec: expected owner/repo#number
+READY 0/3 fully ready to merge (approved + ok() + not draft/closed)
+NOT READY:
+  octo/demo#21: failing checks (1 of 3)
+  octo/demo#22: missing approval (decision=REVIEW_REQUIRED, approved=0)
+lmgh app APP_FAIL: dsl line 111:8: report has 3 finding(s), expected none

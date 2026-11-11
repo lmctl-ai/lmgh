@@ -30,6 +30,7 @@ repository with arguments; runs use the ambient `gh` authentication.
 | [comment-pr.lms](comment-pr.lms) | Posts a PR comment; dry-run unless `--live` | write | `<owner> <repo> <number> <body> [--live]` |
 | [add-label.lms](add-label.lms) | Adds a label to an issue or PR; dry-run unless `--live` | write | `<owner> <repo> <number> <label> [--live]` |
 | [create-release.lms](create-release.lms) | Creates a draft release from an existing tag; dry-run unless `--live` | write | `<owner> <repo> <tag> [title] [--live]` |
+| [pr-status.lms](pr-status.lms) | Batch triage for a list of PRs: one line per PR plus a READY N/M summary | read | `<owner/repo#number> [owner/repo#number ...]` |
 
 ## Running
 

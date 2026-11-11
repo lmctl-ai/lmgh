@@ -126,6 +126,30 @@ for f in pr-merge-blockers close-issue comment-pr add-label create-release merge
 done
 ok "example report files match"
 
+# pr-status: batch triage, variadic owner/repo#number args (not the owner/repo
+# convention of the other task recipes, so it is run directly rather than
+# through tests/check-recipes.py's CASES).
+run_pr_status() { # label want-exit expected-stem [spec ...]
+  local label="$1" want="$2" stem="$3"; shift 3
+  rm -f build/pr-status.txt build/pr-status.json
+  set +e
+  FAKE_GH_RECIPES=1 "$LMSCRIPT" examples/pr-status.lms "$@" > "build/$label.out" 2>&1
+  local code=$?
+  set -e
+  [ "$code" = "$want" ] || fail "$label exit $code (want $want): $(cat "build/$label.out")"
+  cmp -s "build/$label.out" "tests/expected/$stem.out" || fail "$label stdout drift: $(diff "tests/expected/$stem.out" "build/$label.out" | head -5)"
+  cmp -s build/pr-status.txt "tests/expected/$stem.txt" || fail "$label pr-status.txt drift: $(diff "tests/expected/$stem.txt" build/pr-status.txt | head -5)"
+  cmp -s build/pr-status.json "tests/expected/$stem.json" || fail "$label pr-status.json drift: $(diff "tests/expected/$stem.json" build/pr-status.json | head -5)"
+  ok "$label (exit $want)"
+}
+run_pr_status pr-status-ready 0 pr-status-ready octo/demo#30
+run_pr_status pr-status 4 pr-status octo/demo#21 octo/demo#22 bad-spec
+set +e
+out=$("$LMSCRIPT" examples/pr-status.lms 2>&1); code=$?
+set -e
+[ "$code" = 2 ] && [[ "$out" == usage:* ]] || fail "pr-status with no args (exit $code): $out"
+ok "pr-status refuses with no PR specs"
+
 # write examples: dry-run by default (gh never called), exact argv with --live
 rm -f build/example-writes.log
 for ex in "close-issue octo demo 14 completed" "comment-pr octo demo 21 hello" "add-label octo demo 14 triaged" "create-release octo demo v2.0.0 Two"; do

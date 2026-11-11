@@ -61,6 +61,21 @@ def main():
     if recipes and args[:3] == ["pr", "view", "22"]:
         out(json.dumps({"number": 22, "title": "WIP: dark mode", "state": "OPEN", "author": {"login": "dave"}, "url": "https://github.com/octo/demo/pull/22", "isDraft": True, "updatedAt": "2020-01-01T00:00:00Z", "mergeable": "CONFLICTING", "reviews": [], "reviewDecision": "REVIEW_REQUIRED", "statusCheckRollup": []}) + "\n")
         return
+    # pr-status: a fully ready PR (approved, mergeable, all checks green, not draft)
+    if recipes and args[:3] == ["pr", "view", "30"]:
+        out(json.dumps({
+            "number": 30, "title": "Add internationalization support", "state": "OPEN",
+            "author": {"login": "grace"}, "url": "https://github.com/octo/demo/pull/30",
+            "baseRefName": "main", "headRefName": "i18n", "isDraft": False,
+            "updatedAt": "2026-11-01T10:00:00Z", "mergeable": "MERGEABLE", "labels": [],
+            "reviews": [{"state": "APPROVED"}],
+            "reviewDecision": "APPROVED",
+            "statusCheckRollup": [
+                {"__typename": "CheckRun", "name": "build", "conclusion": "SUCCESS"},
+                {"__typename": "CheckRun", "name": "test", "conclusion": "SUCCESS"},
+            ],
+        }) + "\n")
+        return
 
     # every canned response below is for octo/demo; anything else is a miss
     if ("-R" in args and args[args.index("-R") + 1] != "octo/demo") or \
