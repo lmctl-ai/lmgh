@@ -1,5 +1,7 @@
 # lmgh — GitHub (`gh`) as an lmcode tool
 
+Documentation: [Quick reference](https://www.lmctl.com/tools/lmgh/) · [LLM skill](https://www.lmctl.com/tools/lmgh/skill.html) · [Guide](https://www.lmctl.com/tools/lmgh/guide.html) · [Reference](https://www.lmctl.com/tools/lmgh/reference.html)
+
 lmgh is a native host for [lmcode](https://github.com/lmctl-ai/lmcode-go)
 bytecode that turns the GitHub CLI (`gh`) into a scriptable, type-checked API:
 LMScript source is compiled against the lmgh schema into bytecode, and the
