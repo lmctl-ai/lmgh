@@ -2,6 +2,15 @@
 
 lmgh is a Go lmcode host that turns the GitHub CLI (`gh`) into a typed, schema-checked API for LMScript. Upstream `cli/cli` is vendored in `third_party/cli` (pinned by `cli.lock`); the host, schema and tests here are lmgh's own.
 
+## Relationships
+
+```repo-map
+repo: lmctl-ai/lmgh
+depends_on: lmctl-ai/lmcode-go
+fork_of: cli/cli   # README.md:12; vendored at the pin in cli.lock
+dependents: lmctlhq/jiracli
+```
+
 ## Start here
 
 Read `durable-memory/index.md` first (60-second takeover, document map), then only the chapters relevant to your task.
